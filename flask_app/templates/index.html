@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cryptographic Auction System</title>
+    <meta name="description" content="Sealed-bid auction with RSA signatures, SHA-256 commitments, and AES-256 audit encryption">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- ============================================= -->
+    <!-- TOP NAV BAR                                   -->
+    <!-- ============================================= -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-brand">
+            <span class="nav-icon"></span>
+            <span class="nav-title">CryptoAuction</span>
+        </div>
+        <div class="nav-user hidden" id="navUser">
+            <span class="nav-username" id="navUsername"></span>
+            <span class="nav-badge" id="navBadge"></span>
+            <button class="btn btn-sm btn-outline" id="logoutBtn" onclick="doLogout()">Logout</button>
+        </div>
+    </nav>
+
+    <!-- ============================================= -->
+    <!-- AUTH PANEL                                    -->
+    <!-- ============================================= -->
+    <div class="container" id="authContainer">
+        <div class="auth-card glass-card">
+            <div class="auth-header">
+                <h1>Cryptographic Auction System</h1>
+                <p class="auth-subtitle">Sealed-bid auctions with RSA digital signatures & SHA-256 commitment scheme</p>
+            </div>
+            <div class="auth-form">
+                <div class="input-group">
+                    <label for="authUsername">Username</label>
+                    <input type="text" id="authUsername" placeholder="Enter your username" autocomplete="username">
+                </div>
+                <div class="input-group">
+                    <label for="authPassword">Password</label>
+                    <input type="password" id="authPassword" placeholder="Enter your password" autocomplete="current-password">
+                </div>
+                <div class="input-group">
+                    <label for="authEmail">Email <span class="optional">(optional)</span></label>
+                    <input type="email" id="authEmail" placeholder="your@email.com">
+                </div>
+                <div class="auth-actions">
+                    <button class="btn btn-primary btn-lg" id="loginBtn" onclick="doLogin()">Login</button>
+                    <button class="btn btn-secondary btn-lg" onclick="doRegister(false)">Register</button>
+                    <button class="btn btn-accent btn-lg" onclick="doRegister(true)">Register as Admin</button>
+                </div>
+                <div class="auth-info">
+                    <p>RSA-2048 key pair auto-generated on registration</p>
+                    <p>Private key encrypted with your password (AES-256)</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================= -->
+    <!-- MAIN DASHBOARD                                -->
+    <!-- ============================================= -->
+    <div class="container hidden" id="dashContainer">
+        <div class="dashboard">
+            <!-- LEFT COLUMN -->
+            <div class="dash-left">
+                <!-- Tab Navigation -->
+                <div class="tab-nav">
+                    <button class="tab-btn active" data-tab="auctionsTab" onclick="switchTab('auctionsTab', this)">Auctions</button>
+                    <button class="tab-btn" data-tab="biddingTab" onclick="switchTab('biddingTab', this)">Bidding</button>
+                    <button class="tab-btn" data-tab="revealTab" onclick="switchTab('revealTab', this)">Reveal</button>
+                    <button class="tab-btn" data-tab="simulatorTab" onclick="switchTab('simulatorTab', this)">Simulator</button>
+                    <button class="tab-btn hidden" data-tab="adminTab" id="adminTabBtn" onclick="switchTab('adminTab', this)">Admin</button>
+                </div>
+
+                <!-- AUCTIONS TAB -->
+                <div class="tab-panel active" id="auctionsTab">
+                    <div class="panel glass-card">
+                        <div class="panel-header">
+                            <h2>Active Auctions</h2>
+                            <button class="btn btn-sm btn-outline" onclick="loadAuctions()">Refresh</button>
+                        </div>
+                        <div id="auctionsList" class="auctions-grid">
+                            <div class="empty-state">Loading auctions...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BIDDING TAB -->
+                <div class="tab-panel" id="biddingTab">
+                    <div class="panel glass-card">
+                        <div class="panel-header">
+                            <h2>Place Sealed Bid</h2>
+                        </div>
+                        <div class="bid-form">
+                            <div class="input-group">
+                                <label for="bidAuctionSel">Select Auction</label>
+                                <select id="bidAuctionSel" onchange="onBidAuctionChange()">
+                                    <option value="">-- Choose an auction --</option>
+                                </select>
+                            </div>
+                            <div class="auction-status-display hidden" id="bidAuctionStatus">
+                                <div class="status-badge" id="bidStatusBadge">BIDDING</div>
+                                <div class="countdown" id="bidCountdown"></div>
+                            </div>
+                            <div class="input-group">
+                                <label for="bidAmount">Bid Amount ($)</label>
+                                <input type="number" id="bidAmount" min="0.01" step="0.01" placeholder="Enter your bid">
+                            </div>
+                            <div class="input-group">
+                                <label for="bidPassword">Your Password (to sign bid)</label>
+                                <input type="password" id="bidPassword" placeholder="Password to decrypt your private key">
+                            </div>
+                            <button class="btn btn-primary btn-lg" onclick="placeBid()">Place Sealed Bid</button>
+                            <div class="crypto-info hidden" id="bidCryptoInfo">
+                                <h4>Cryptographic Details</h4>
+                                <div class="crypto-detail">
+                                    <span class="crypto-label">Commitment Hash:</span>
+                                    <code class="crypto-value" id="bidCommitHash"></code>
+                                </div>
+                                <div class="crypto-detail">
+                                    <span class="crypto-label">Nonce:</span>
+                                    <code class="crypto-value" id="bidNonce"></code>
+                                </div>
+                                <div class="crypto-detail">
+                                    <span class="crypto-label">Actual Amount Stored:</span>
+                                    <code class="crypto-value highlight-red">NULL — Not visible to anyone</code>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Current Bids Display -->
+                    <div class="panel glass-card" id="currentBidsPanel">
+                        <div class="panel-header">
+                            <h2>Current Commitments</h2>
+                            <button class="btn btn-sm btn-outline" onclick="loadAuctionBids()">Refresh</button>
+                        </div>
+                        <div id="bidsDisplay" class="bids-list">
+                            <div class="empty-state">Select an auction to view commitments</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- REVEAL TAB -->
+                <div class="tab-panel" id="revealTab">
+                    <div class="panel glass-card">
+                        <div class="panel-header">
+                            <h2>Reveal Phase</h2>
+                        </div>
+                        <div class="reveal-form">
+                            <div class="input-group">
+                                <label for="revealAuctionSel">Select Auction</label>
+                                <select id="revealAuctionSel" onchange="onRevealAuctionChange()">
+                                    <option value="">-- Choose an auction --</option>
+                                </select>
+                            </div>
+                            <div id="revealBidsList" class="reveal-bids">
+                                <div class="empty-state">Select an auction in reveal phase</div>
+                            </div>
+                            <button class="btn btn-secondary" onclick="viewRevealWinner()" style="margin-top:12px">View Winner & Cryptographic Proof</button>
+                        </div>
+                    </div>
+
+                    <!-- Verification Results -->
+                    <div class="panel glass-card hidden" id="verificationPanel">
+                        <div class="panel-header">
+                            <h2>Verification Results</h2>
+                        </div>
+                        <div id="verificationResults" class="verification-list"></div>
+                    </div>
+
+                    <!-- Winner Announcement -->
+                    <div class="panel glass-card hidden" id="winnerPanel">
+                        <div class="panel-header">
+                            <h2>Winner Announcement</h2>
+                        </div>
+                        <div id="winnerDisplay" class="winner-card"></div>
+                    </div>
+                </div>
+
+                <!-- SIMULATOR TAB -->
+                <div class="tab-panel" id="simulatorTab">
+                    <div class="panel glass-card">
+                        <div class="panel-header">
+                            <h2>Cheating Attempt Simulator</h2>
+                        </div>
+                        <p class="panel-desc">Simulate cryptographic attacks and see how the system detects them step-by-step.</p>
+                        <div class="sim-buttons">
+                            <button class="btn btn-danger btn-lg" onclick="simulateHashMismatch()">
+                                Simulate Bid Tampering<br>
+                                <small>Bidder changes amount after commitment</small>
+                            </button>
+                            <button class="btn btn-danger btn-lg" onclick="simulateSignatureFailure()">
+                                Simulate Auctioneer Cheating<br>
+                                <small>Server modifies stored commitment</small>
+                            </button>
+                            <button class="btn btn-danger btn-lg" onclick="simulateReplayAttack()">
+                                Simulate Replay Attack<br>
+                                <small>Resubmit old bid in new auction</small>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="panel glass-card hidden" id="simResultPanel">
+                        <div class="panel-header">
+                            <h2 id="simResultTitle">Simulation Result</h2>
+                        </div>
+                        <div id="simResultContent" class="sim-results"></div>
+                    </div>
+                </div>
+
+                <!-- ADMIN TAB -->
+                <div class="tab-panel" id="adminTab">
+                    <div class="panel glass-card">
+                        <div class="panel-header">
+                            <h2>Admin Panel</h2>
+                        </div>
+                        <div class="admin-grid">
+                            <!-- Create Auction -->
+                            <div class="admin-section">
+                                <h3>Create Auction</h3>
+                                <div class="input-group">
+                                    <label for="newAucTitle">Title</label>
+                                    <input type="text" id="newAucTitle" placeholder="Auction title">
+                                </div>
+                                <div class="input-group">
+                                    <label for="newAucDesc">Description</label>
+                                    <textarea id="newAucDesc" placeholder="Auction description" rows="2"></textarea>
+                                </div>
+                                <div class="input-group">
+                                    <label for="newAucStartPrice">Starting Price ($)</label>
+                                    <input type="number" id="newAucStartPrice" min="0" step="0.01" placeholder="Minimum bid amount (e.g. 100)">
+                                </div>
+                                <div class="input-group">
+                                    <label for="newAucEnd">End Time</label>
+                                    <input type="datetime-local" id="newAucEnd">
+                                </div>
+                                <button class="btn btn-primary" onclick="createAuction()">Create Auction</button>
+                            </div>
+
+                            <!-- Manage Auctions -->
+                            <div class="admin-section">
+                                <h3>Manage Auction Phases</h3>
+                                <div class="input-group">
+                                    <label for="manageAucSel">Select Auction</label>
+                                    <select id="manageAucSel">
+                                        <option value="">-- Choose --</option>
+                                    </select>
+                                </div>
+                                <div class="admin-actions">
+                                    <button class="btn btn-accent" onclick="startRevealPhase()">Start Reveal Phase</button>
+                                    <button class="btn btn-primary" onclick="completeAuction()">Complete Auction</button>
+                                    <button class="btn btn-secondary" onclick="viewWinner()">View Winner</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Real-Time Tamper Demo -->
+                    <div class="panel glass-card">
+                        <div class="panel-header">
+                            <h2>Real-Time Auctioneer Tampering</h2>
+                        </div>
+                        <p class="panel-desc">Select an auction to view its bids. Use "Tamper" on unrevealed bids to modify commitment hashes, or manually edit revealed bids in Excel and then run integrity scan to flag cheating.</p>
+                        <div class="input-group">
+                            <label for="tamperAucSel">Select Auction</label>
+                            <select id="tamperAucSel" onchange="loadTamperBids()">
+                                <option value="">-- Choose an auction --</option>
+                            </select>
+                        </div>
+                        <div class="admin-actions" style="margin-bottom:12px;">
+                            <button class="btn btn-danger" onclick="detectExcelTampering()">Detect Excel Tampering</button>
+                        </div>
+                        <div id="tamperBidsList" class="bids-list">
+                            <div class="empty-state">Select an auction to view bids</div>
+                        </div>
+                    </div>
+
+                    <!-- Audit Log -->
+                    <div class="panel glass-card">
+                        <div class="panel-header">
+                            <h2>Encrypted Audit Log</h2>
+                        </div>
+                        <div class="audit-controls">
+                            <div class="input-group input-inline">
+                                <label for="masterPassword">Master Password</label>
+                                <input type="password" id="masterPassword" placeholder="Enter admin master password" value="admin_master_key_2024">
+                            </div>
+                            <button class="btn btn-accent" onclick="decryptAuditLogs()">Decrypt Logs</button>
+                            <button class="btn btn-outline" onclick="loadAuditLogs()">View Encrypted</button>
+                        </div>
+                        <div id="auditLogDisplay" class="audit-log-container">
+                            <div class="empty-state">Click to load audit logs</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN — Live Log -->
+            <div class="dash-right">
+                <div class="panel glass-card log-panel">
+                    <div class="panel-header">
+                        <h2>System Log</h2>
+                        <button class="btn btn-sm btn-outline" onclick="clearLog()">Clear</button>
+                    </div>
+                    <div id="systemLog" class="system-log"></div>
+                </div>
+
+                <!-- Cheating Attempts Log -->
+                <div class="panel glass-card">
+                    <div class="panel-header">
+                        <h2>Cheating Attempts</h2>
+                    </div>
+                    <div id="cheatingLog" class="cheating-log">
+                        <div class="empty-state">No cheating attempts detected</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
